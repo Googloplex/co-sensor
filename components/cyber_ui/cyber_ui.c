@@ -418,32 +418,38 @@ static void render_main_screen(cyber_ui_handle_t handle, float ppm, alert_level_
     } else {
         snprintf(ppm_str, sizeof(ppm_str), "%.0f", ppm);  // No decimal for large values
     }
-    cyber_draw_text_large(handle, 27, 14, ppm_str);  // Shifted 12px right
+    cyber_draw_text_large(handle, 66, 14, ppm_str);  // Shifted right
     cyber_draw_text_small(handle, 92, 22, "PPM");
 
     // CO label
     cyber_draw_text_small(handle, 2, 22, "CO:");
 
-    // LETHAL warning at >= 400 ppm (inverted)
+    // LETHAL warning at >= 400 ppm (blinking inverted)
     if (ppm >= 400) {
-        // Draw inverted box
-        cyber_draw_filled_rect(handle, 2, 12, 50, 18);
-        // Draw "DEATH" text in black (inverted)
         const char *death_text = "DEATH";
         int cursor_x = 5;
         int y = 15;
-        for (const char *p = death_text; *p; p++) {
-            int idx = font_8x16_get_index(*p);
-            const uint8_t *char_data = &font_8x16[idx * font_8x16_height];
-            for (int row = 0; row < font_8x16_height; row++) {
-                uint8_t line = char_data[row];
-                for (int col = 0; col < font_8x16_width; col++) {
-                    if (line & (1 << col)) {
-                        ssd1309_draw_pixel(handle->display, cursor_x + col, y + row, 0);  // Black on white
+        bool inverted = (handle->anim.frame_count % 10) < 5;  // Fast blink
+
+        if (inverted) {
+            // Draw inverted: white box with black text
+            cyber_draw_filled_rect(handle, 2, 12, 50, 18);
+            for (const char *p = death_text; *p; p++) {
+                int idx = font_8x16_get_index(*p);
+                const uint8_t *char_data = &font_8x16[idx * font_8x16_height];
+                for (int row = 0; row < font_8x16_height; row++) {
+                    uint8_t line = char_data[row];
+                    for (int col = 0; col < font_8x16_width; col++) {
+                        if (line & (1 << col)) {
+                            ssd1309_draw_pixel(handle->display, cursor_x + col, y + row, 0);
+                        }
                     }
                 }
+                cursor_x += font_8x16_width + 1;
             }
-            cursor_x += font_8x16_width + 1;
+        } else {
+            // Draw normal: white text on black
+            cyber_draw_text_large(handle, cursor_x, y, death_text);
         }
     }
 
