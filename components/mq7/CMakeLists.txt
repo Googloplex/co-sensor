@@ -8,4 +8,6 @@ idf_component_register(
         esp_adc
         nvs_flash
         esp_timer
+        freertos
+        esp_hw_support
 )

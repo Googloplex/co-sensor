@@ -9,6 +9,9 @@
 #include <math.h>
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_random.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nvs_flash.h"
 #include "nvs.h"
 #include "esp_adc/adc_cali.h"
@@ -214,8 +217,8 @@ esp_err_t mq7_init(const mq7_config_t *config, mq7_handle_t *handle)
     h->warmup_start_us = esp_timer_get_time();
     h->state = MQ7_STATE_WARMING_UP;
 
-    ESP_LOGI(TAG, "MQ-7 initialized on GPIO%d, R0=%.2f kOhm, warmup=%ds",
-             config->adc_gpio, h->r0, config->warmup_time_sec);
+    ESP_LOGI(TAG, "MQ-7 initialized on GPIO%d, R0=%.2f kOhm, warmup=%lus",
+             (int)config->adc_gpio, h->r0, (unsigned long)config->warmup_time_sec);
 
     *handle = h;
     return ESP_OK;
@@ -330,8 +333,16 @@ float mq7_read_ppm(mq7_handle_t handle)
         return 0.0f;
     }
 
+    // Read raw ADC first for debug
+    int raw = 0;
+    esp_err_t ret = mq7_read_raw(handle, &raw);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "ADC read failed: %s", esp_err_to_name(ret));
+        return 0.0f;
+    }
+
     int voltage_mv;
-    esp_err_t ret = mq7_read_voltage_mv(handle, &voltage_mv);
+    ret = mq7_read_voltage_mv(handle, &voltage_mv);
     if (ret != ESP_OK) return 0.0f;
 
     // Calculate Rs
@@ -343,6 +354,14 @@ float mq7_read_ppm(mq7_handle_t handle)
     // Convert to ppm
     float ppm = ratio_to_ppm(ratio);
     handle->last_ppm = ppm;
+
+    // Debug output
+    static int dbg_cnt = 0;
+    if (++dbg_cnt >= 10) {  // Every 1 second
+        ESP_LOGI(TAG, "RAW=%d V=%dmV Rs=%.1fk R0=%.1fk ratio=%.2f ppm=%.1f",
+                 raw, voltage_mv, rs, handle->r0, ratio, ppm);
+        dbg_cnt = 0;
+    }
 
     return ppm;
 }
