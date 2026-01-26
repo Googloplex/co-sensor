@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include "esp_log.h"
 #include "esp_random.h"
+#include "esp_timer.h"
 
 static const char *TAG = "CO_DISPLAY";
 
@@ -17,8 +18,8 @@ static const char *TAG = "CO_DISPLAY";
 #define DISPLAY_WIDTH   128
 #define DISPLAY_HEIGHT  64
 
-// History buffer for waveform
-#define PPM_HISTORY_SIZE 64
+// History buffer for waveform (matches display width)
+#define PPM_HISTORY_SIZE 128
 
 // External font declarations
 extern const uint8_t font_5x7[];
@@ -46,6 +47,8 @@ struct cyber_ui {
 
     // State
     uint8_t battery_percent;
+    bool battery_low;
+    bool battery_critical;
     float ppm_history[PPM_HISTORY_SIZE];
     int history_index;
 
@@ -76,12 +79,13 @@ void cyber_draw_text_small(cyber_ui_handle_t handle, int x, int y, const char *t
     int cursor_x = x;
     while (*text) {
         int idx = font_5x7_get_index(*text);
-        const uint8_t *char_data = &font_5x7[idx * font_5x7_height];
+        const uint8_t *char_data = &font_5x7[idx * font_5x7_width];
 
-        for (int row = 0; row < font_5x7_height; row++) {
-            uint8_t line = char_data[row];
-            for (int col = 0; col < font_5x7_width; col++) {
-                if (line & (1 << col)) {
+        // Font is column-based: 5 bytes per char, each byte is a column, LSB is top row
+        for (int col = 0; col < font_5x7_width; col++) {
+            uint8_t column = char_data[col];
+            for (int row = 0; row < font_5x7_height; row++) {
+                if (column & (1 << row)) {
                     ssd1309_draw_pixel(handle->display, cursor_x + col, y + row, 1);
                 }
             }
@@ -190,38 +194,39 @@ void cyber_draw_progress_bar(cyber_ui_handle_t handle, int x, int y, int width, 
 void cyber_draw_battery(cyber_ui_handle_t handle, int x, int y, uint8_t percent) {
     if (!handle || !handle->display) return;
 
-    // Battery outline (12x7 pixels)
-    // Top
-    for (int i = 0; i < 10; i++) {
+    // Draw percentage text LEFT of battery
+    char pct_str[8];
+    snprintf(pct_str, sizeof(pct_str), "%d%%", percent);
+    int text_width = strlen(pct_str) * 6;  // 5x7 font + 1px spacing
+    cyber_draw_text_small(handle, x - text_width - 2, y, pct_str);
+
+    // Battery outline (16x7 pixels)
+    int width = 16;
+    int height = 7;
+
+    // Top and bottom
+    for (int i = 0; i < width; i++) {
         ssd1309_draw_pixel(handle->display, x + i, y, 1);
+        ssd1309_draw_pixel(handle->display, x + i, y + height - 1, 1);
     }
-    // Bottom
-    for (int i = 0; i < 10; i++) {
-        ssd1309_draw_pixel(handle->display, x + i, y + 6, 1);
-    }
-    // Left
-    for (int i = 0; i < 7; i++) {
+    // Left and right sides
+    for (int i = 0; i < height; i++) {
         ssd1309_draw_pixel(handle->display, x, y + i, 1);
+        ssd1309_draw_pixel(handle->display, x + width - 1, y + i, 1);
     }
-    // Right
-    for (int i = 0; i < 7; i++) {
-        ssd1309_draw_pixel(handle->display, x + 9, y + i, 1);
-    }
-    // Positive terminal
+    // Positive terminal (nub)
     for (int i = 2; i < 5; i++) {
-        ssd1309_draw_pixel(handle->display, x + 10, y + i, 1);
+        ssd1309_draw_pixel(handle->display, x + width, y + i, 1);
+        ssd1309_draw_pixel(handle->display, x + width + 1, y + i, 1);
     }
-    ssd1309_draw_pixel(handle->display, x + 11, y + 2, 1);
-    ssd1309_draw_pixel(handle->display, x + 11, y + 3, 1);
-    ssd1309_draw_pixel(handle->display, x + 11, y + 4, 1);
 
     // Fill based on percentage
-    int bars = (percent * 4) / 100;
-    if (percent > 0 && bars == 0) bars = 1;
+    int fill_width = ((width - 4) * percent) / 100;
+    if (percent > 0 && fill_width == 0) fill_width = 1;
 
-    for (int b = 0; b < bars; b++) {
-        for (int j = 2; j < 5; j++) {
-            ssd1309_draw_pixel(handle->display, x + 2 + b * 2, y + j, 1);
+    for (int i = 0; i < fill_width; i++) {
+        for (int j = 2; j < height - 2; j++) {
+            ssd1309_draw_pixel(handle->display, x + 2 + i, y + j, 1);
         }
     }
 }
@@ -286,7 +291,7 @@ void cyber_draw_waveform(cyber_ui_handle_t handle, int x, int y, int width, int 
 // =============================================================================
 
 static void apply_glitch_effect(cyber_ui_handle_t handle) {
-    if (!handle->glitch_active && !handle->enable_glitch) return;
+    if (!handle->anim.glitch_active && !handle->enable_glitch) return;
 
     uint32_t now = get_tick_ms();
     if (now > handle->glitch_end_time) {
@@ -391,8 +396,8 @@ static void render_main_screen(cyber_ui_handle_t handle, float ppm, alert_level_
     // Top status bar
     cyber_draw_hline(handle, 0, 10, DISPLAY_WIDTH);
 
-    // Battery indicator
-    cyber_draw_battery(handle, 114, 1, handle->battery_percent);
+    // Battery indicator (moved left to fit percentage text)
+    cyber_draw_battery(handle, 100, 1, handle->battery_percent);
 
     // Level indicator
     const char *level_str;
@@ -427,6 +432,19 @@ static void render_main_screen(cyber_ui_handle_t handle, float ppm, alert_level_
     // Blinking indicator for dangerous levels
     if (level >= ALERT_HIGH && (handle->anim.frame_count % 20) < 10) {
         cyber_draw_hazard_icon(handle, 100, 14, 12);
+    }
+
+    // Low battery warning (blinking)
+    if (handle->battery_low && (handle->anim.frame_count % 30) < 20) {
+        if (handle->battery_critical) {
+            // Critical - faster blink, more prominent
+            if ((handle->anim.frame_count % 15) < 10) {
+                cyber_draw_text_small(handle, 40, 2, "LOW BAT!");
+            }
+        } else {
+            // Low - slower blink
+            cyber_draw_text_small(handle, 45, 2, "LOW BAT");
+        }
     }
 }
 
@@ -479,6 +497,14 @@ static void render_alert_screen(cyber_ui_handle_t handle, float ppm, alert_level
     // Auto-trigger glitch on critical
     if (level == ALERT_CRITICAL && (handle->anim.frame_count % 30) == 0) {
         cyber_ui_trigger_glitch(handle, 150, 100);
+    }
+
+    // Low battery indicator in corner
+    if (handle->battery_low) {
+        cyber_draw_battery(handle, 100, 48, handle->battery_percent);
+        if (handle->battery_critical && (handle->anim.frame_count % 10) < 5) {
+            cyber_draw_text_small(handle, 85, 52, "!");
+        }
     }
 }
 
@@ -583,6 +609,8 @@ esp_err_t cyber_ui_set_battery(cyber_ui_handle_t handle, uint8_t percent) {
     if (!handle) return ESP_ERR_INVALID_ARG;
 
     handle->battery_percent = (percent > 100) ? 100 : percent;
+    handle->battery_low = (percent <= 20);
+    handle->battery_critical = (percent <= 10);
     return ESP_OK;
 }
 

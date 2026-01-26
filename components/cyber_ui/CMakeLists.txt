@@ -9,4 +9,5 @@ idf_component_register(
     REQUIRES
         ssd1309
         alert_system
+        esp_timer
 )

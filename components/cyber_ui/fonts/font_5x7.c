@@ -207,3 +207,9 @@ const uint8_t font_5x7[] = {
     // DEL (127)
     0x08, 0x1C, 0x2A, 0x08, 0x08,
 };
+
+// Get font index for character (ASCII 32-127)
+int font_5x7_get_index(char c) {
+    if (c < 32 || c > 127) return 0;  // Return space for invalid chars
+    return c - 32;
+}
