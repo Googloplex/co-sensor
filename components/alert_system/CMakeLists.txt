@@ -1,0 +1,9 @@
+idf_component_register(
+    SRCS
+        "alert_system.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        geiger_audio
+        led_effects
+)

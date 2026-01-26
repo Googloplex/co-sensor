@@ -1,0 +1,12 @@
+idf_component_register(
+    SRCS
+        "cyber_ui.c"
+        "fonts/font_5x7.c"
+        "fonts/font_8x16.c"
+    INCLUDE_DIRS
+        "include"
+        "fonts"
+    REQUIRES
+        ssd1309
+        alert_system
+)

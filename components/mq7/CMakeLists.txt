@@ -1,0 +1,11 @@
+idf_component_register(
+    SRCS
+        "mq7.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        driver
+        esp_adc
+        nvs_flash
+        esp_timer
+)

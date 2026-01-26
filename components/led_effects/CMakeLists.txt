@@ -1,0 +1,11 @@
+idf_component_register(
+    SRCS
+        "led_effects.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        driver
+        esp_timer
+    PRIV_REQUIRES
+        led_strip
+)
