@@ -65,18 +65,32 @@ idf.py menuconfig
 
 ```
 co-sensor/
-├── main/                   # Application entry
+├── main/
+│   ├── main.c             # FreeRTOS tasks, event handling
+│   ├── app_config.h       # GPIO pins, timing constants
+│   └── Kconfig.projbuild  # Menuconfig options
 ├── components/
-│   ├── ssd1309/           # OLED driver
-│   ├── mq7/               # CO sensor driver
-│   ├── geiger_audio/      # Geiger sound generator
-│   ├── cyber_ui/          # Futuristic UI library
-│   ├── led_effects/       # WS2812 animations
-│   └── alert_system/      # Danger level management
+│   ├── ssd1309/           # I2C OLED driver (128x64)
+│   ├── mq7/               # CO sensor with ADC calibration
+│   ├── geiger_audio/      # Poisson-distributed click audio
+│   ├── cyber_ui/          # Cyberpunk UI with glitch effects
+│   ├── led_effects/       # WS2812 breathing/pulse/strobe
+│   └── alert_system/      # Level management with callbacks
 ├── SPEC.md                # Technical specification
 ├── CLAUDE.md              # AI assistant context
-└── DEVFLOW.md             # Development workflow
+└── DEVFLOW.md             # Development checklist
 ```
+
+## Simulation Mode
+
+For testing without hardware, enable simulation in menuconfig:
+
+```bash
+idf.py menuconfig
+# CO-Sensor Configuration -> Enable sensor simulation
+```
+
+This generates random CO readings to test the UI and alert system.
 
 ## UI Preview
 
