@@ -353,13 +353,13 @@ static void render_boot_screen(cyber_ui_handle_t handle) {
 
     // Version/model
     cyber_draw_text_small(handle, 25, 30, "MODEL MK-I");
-    cyber_draw_text_small(handle, 20, 40, "INITIALIZING");
+    cyber_draw_text_small(handle, 8, 40, "INITIALIZING");
 
     // Animated dots based on frame
     int dots = (handle->anim.frame_count / 10) % 4;
     char dot_str[5] = "    ";
     for (int i = 0; i < dots; i++) dot_str[i] = '.';
-    cyber_draw_text_small(handle, 80, 40, dot_str);
+    cyber_draw_text_small(handle, 82, 40, dot_str);
 
     // Bottom decoration
     cyber_draw_hline(handle, 10, 55, 108);
@@ -418,7 +418,7 @@ static void render_main_screen(cyber_ui_handle_t handle, float ppm, alert_level_
     } else {
         snprintf(ppm_str, sizeof(ppm_str), "%.0f", ppm);  // No decimal for large values
     }
-    cyber_draw_text_large(handle, 66, 14, ppm_str);  // Shifted right
+    cyber_draw_text_large(handle, 50, 14, ppm_str);  // Shifted right
     cyber_draw_text_small(handle, 92, 22, "PPM");
 
     // CO label
