@@ -411,15 +411,15 @@ static void render_main_screen(cyber_ui_handle_t handle, float ppm, alert_level_
     }
     cyber_draw_text_small(handle, 2, 2, level_str);
 
-    // Main PPM display
+    // Main PPM display (with 1 decimal place)
     char ppm_str[16];
-    if (ppm < 1000) {
-        snprintf(ppm_str, sizeof(ppm_str), "%3.0f", ppm);
+    if (ppm < 100) {
+        snprintf(ppm_str, sizeof(ppm_str), "%.1f", ppm);
     } else {
-        snprintf(ppm_str, sizeof(ppm_str), "%4.0f", ppm);
+        snprintf(ppm_str, sizeof(ppm_str), "%.0f", ppm);  // No decimal for large values
     }
-    cyber_draw_text_large(handle, 20, 14, ppm_str);
-    cyber_draw_text_small(handle, 75, 22, "PPM");
+    cyber_draw_text_large(handle, 15, 14, ppm_str);
+    cyber_draw_text_small(handle, 80, 22, "PPM");
 
     // CO label
     cyber_draw_text_small(handle, 2, 22, "CO:");
@@ -470,11 +470,15 @@ static void render_alert_screen(cyber_ui_handle_t handle, float ppm, alert_level
     }
     cyber_draw_text_small(handle, (DISPLAY_WIDTH - strlen(warn_text) * 6) / 2, 5, warn_text);
 
-    // Large PPM value
+    // Large PPM value (with 1 decimal for small values)
     char ppm_str[16];
-    snprintf(ppm_str, sizeof(ppm_str), "%4.0f", ppm);
-    cyber_draw_text_large(handle, 25, 20, ppm_str);
-    cyber_draw_text_large(handle, 75, 20, "PPM");
+    if (ppm < 100) {
+        snprintf(ppm_str, sizeof(ppm_str), "%.1f", ppm);
+    } else {
+        snprintf(ppm_str, sizeof(ppm_str), "%.0f", ppm);
+    }
+    cyber_draw_text_large(handle, 20, 20, ppm_str);
+    cyber_draw_text_large(handle, 80, 20, "PPM");
 
     // Level indicator with blinking
     const char *level_text;
