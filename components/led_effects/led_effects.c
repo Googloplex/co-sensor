@@ -67,7 +67,10 @@ static float get_phase(led_effects_handle_t handle)
 esp_err_t led_effects_init(const led_effects_config_t *config, led_effects_handle_t *handle)
 {
     struct led_effects_handle *h = calloc(1, sizeof(struct led_effects_handle));
-    if (!h) return ESP_ERR_NO_MEM;
+    if (!h) {
+        ESP_LOGE(TAG, "Failed to allocate memory");
+        return ESP_ERR_NO_MEM;
+    }
 
     h->config = *config;
     h->mode = LED_MODE_OFF;
@@ -85,24 +88,24 @@ esp_err_t led_effects_init(const led_effects_config_t *config, led_effects_handl
         .flags.invert_out = false,
     };
 
+    // ESP32-S3 RMT configuration
     led_strip_rmt_config_t rmt_config = {
         .clk_src = RMT_CLK_SRC_DEFAULT,
         .resolution_hz = 10 * 1000 * 1000, // 10MHz
-        .flags.with_dma = false,
+        .mem_block_symbols = 64,           // Enough for 1 LED
+        .flags.with_dma = false,           // DMA not needed for 1 LED
     };
 
     esp_err_t ret = led_strip_new_rmt_device(&strip_config, &rmt_config, &h->strip);
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "LED strip init failed");
+        ESP_LOGE(TAG, "LED strip init failed: %s", esp_err_to_name(ret));
         free(h);
         return ret;
     }
 
-    // Clear LED
     led_strip_clear(h->strip);
 
-    ESP_LOGI(TAG, "LED effects initialized on GPIO%d, %d LEDs",
-             config->gpio, config->led_count);
+    ESP_LOGI(TAG, "LED initialized on GPIO%d", config->gpio);
 
     *handle = h;
     return ESP_OK;

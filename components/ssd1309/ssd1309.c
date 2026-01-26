@@ -150,8 +150,8 @@ esp_err_t ssd1309_init(const ssd1309_config_t *config, ssd1309_handle_t *handle)
         SSD1309_CMD_SET_START_LINE | 0x00,
         SSD1309_CMD_CHARGE_PUMP, 0x14,              // Enable charge pump
         SSD1309_CMD_MEMORY_MODE, 0x00,              // Horizontal addressing
-        SSD1309_CMD_SEG_REMAP | 0x01,               // Flip horizontally
-        SSD1309_CMD_COM_SCAN_DEC,                   // Flip vertically
+        SSD1309_CMD_SEG_REMAP,                      // Normal horizontal
+        SSD1309_CMD_COM_SCAN_DEC,                   // Flip vertically only
         SSD1309_CMD_SET_COM_PINS, 0x12,
         SSD1309_CMD_SET_CONTRAST, 0xCF,
         SSD1309_CMD_SET_PRECHARGE, 0xF1,
