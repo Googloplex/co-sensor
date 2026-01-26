@@ -10,4 +10,5 @@ idf_component_register(
         cyber_ui
         led_effects
         alert_system
+        battery
 )
