@@ -13,6 +13,7 @@
 #include "esp_timer.h"
 #include "esp_random.h"
 #include "driver/ledc.h"
+#include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -124,6 +125,9 @@ esp_err_t geiger_init(const geiger_config_t *config, geiger_handle_t *handle)
     h->enabled = false;
     h->clicking = false;
 
+    // Reset GPIO first
+    gpio_reset_pin(config->gpio);
+
     // Configure LEDC timer
     ledc_timer_config_t timer_conf = {
         .speed_mode = LEDC_MODE,
@@ -134,7 +138,7 @@ esp_err_t geiger_init(const geiger_config_t *config, geiger_handle_t *handle)
     };
     ret = ledc_timer_config(&timer_conf);
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "LEDC timer config failed");
+        ESP_LOGE(TAG, "LEDC timer config failed: %s", esp_err_to_name(ret));
         free(h);
         return ret;
     }
@@ -151,10 +155,13 @@ esp_err_t geiger_init(const geiger_config_t *config, geiger_handle_t *handle)
     };
     ret = ledc_channel_config(&channel_conf);
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "LEDC channel config failed");
+        ESP_LOGE(TAG, "LEDC channel config failed: %s", esp_err_to_name(ret));
         free(h);
         return ret;
     }
+
+    ESP_LOGI(TAG, "LEDC configured: GPIO%d, timer=%d, channel=%d",
+             config->gpio, LEDC_TIMER, LEDC_CHANNEL);
 
     // Create click timer
     esp_timer_create_args_t click_timer_args = {
@@ -282,5 +289,22 @@ esp_err_t geiger_set_duration(geiger_handle_t handle, uint32_t duration_us)
     if (!handle) return ESP_ERR_INVALID_ARG;
 
     handle->config.click_duration_us = duration_us;
+    return ESP_OK;
+}
+
+esp_err_t geiger_test_tone(geiger_handle_t handle, uint32_t duration_ms)
+{
+    if (!handle) return ESP_ERR_INVALID_ARG;
+
+    ESP_LOGI(TAG, "Test tone: %lu ms", (unsigned long)duration_ms);
+
+    ledc_set_duty(LEDC_MODE, LEDC_CHANNEL, LEDC_DUTY_50);
+    ledc_update_duty(LEDC_MODE, LEDC_CHANNEL);
+
+    vTaskDelay(pdMS_TO_TICKS(duration_ms));
+
+    ledc_set_duty(LEDC_MODE, LEDC_CHANNEL, 0);
+    ledc_update_duty(LEDC_MODE, LEDC_CHANNEL);
+
     return ESP_OK;
 }

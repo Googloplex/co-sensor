@@ -85,6 +85,14 @@ esp_err_t geiger_set_frequency(geiger_handle_t handle, uint32_t freq_hz);
  */
 esp_err_t geiger_set_duration(geiger_handle_t handle, uint32_t duration_us);
 
+/**
+ * @brief Play test tone for specified duration
+ *
+ * @param handle Geiger handle
+ * @param duration_ms Duration in milliseconds
+ */
+esp_err_t geiger_test_tone(geiger_handle_t handle, uint32_t duration_ms);
+
 #ifdef __cplusplus
 }
 #endif
