@@ -53,6 +53,7 @@ static SemaphoreHandle_t g_state_mutex = NULL;
 typedef struct {
     float current_ppm;
     alert_level_t alert_level;
+    bool is_booting;        // Boot screen phase
     bool is_warming_up;
     int warmup_seconds_left;
     uint8_t battery_percent;
@@ -63,6 +64,7 @@ typedef struct {
 static app_state_t g_state = {
     .current_ppm = 0.0f,
     .alert_level = ALERT_SAFE,
+    .is_booting = true,
     .is_warming_up = true,
     .warmup_seconds_left = APP_WARMUP_TIME_SEC,
     .battery_percent = 100,
@@ -304,6 +306,7 @@ static void display_task(void *arg) {
         state_lock();
         float ppm = g_state.current_ppm;
         alert_level_t level = g_state.alert_level;
+        bool booting = g_state.is_booting;
         bool warming_up = g_state.is_warming_up;
         int warmup_left = g_state.warmup_seconds_left;
         uint8_t battery = g_state.battery_percent;
@@ -313,7 +316,9 @@ static void display_task(void *arg) {
         cyber_ui_set_battery(g_ui, battery);
 
         // Render appropriate screen
-        if (warming_up) {
+        if (booting) {
+            cyber_ui_show_boot(g_ui);
+        } else if (warming_up) {
             int progress = 100 - (warmup_left * 100 / APP_WARMUP_TIME_SEC);
             cyber_ui_show_warmup(g_ui, warmup_left, progress);
         } else if (level >= ALERT_HIGH) {
@@ -374,12 +379,15 @@ static void battery_task(void *arg) {
 static void warmup_task(void *arg) {
     ESP_LOGI(TAG, "Starting sensor warmup (%d seconds)", APP_WARMUP_TIME_SEC);
 
-    // Show boot screen first (if UI available)
-    if (g_ui) {
-        ESP_LOGI(TAG, "Showing boot screen...");
-        cyber_ui_show_boot(g_ui);
-    }
-    vTaskDelay(pdMS_TO_TICKS(5000));  // 5 seconds boot screen
+    // Boot screen phase (5 seconds)
+    ESP_LOGI(TAG, "Showing boot screen...");
+    vTaskDelay(pdMS_TO_TICKS(5000));
+
+    // End boot phase, start warmup display
+    state_lock();
+    g_state.is_booting = false;
+    state_unlock();
+    ESP_LOGI(TAG, "Boot complete, starting warmup countdown");
 
     // Test beeps before warmup starts
     for (int i = 0; i < 3; i++) {
