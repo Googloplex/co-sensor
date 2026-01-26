@@ -1,0 +1,13 @@
+idf_component_register(
+    SRCS
+        "main.c"
+    INCLUDE_DIRS
+        "."
+    REQUIRES
+        ssd1309
+        mq7
+        geiger_audio
+        cyber_ui
+        led_effects
+        alert_system
+)
