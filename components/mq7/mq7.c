@@ -102,15 +102,14 @@ static float ratio_to_ppm(float ratio)
     // Based on datasheet curve: CO detection 10-1000 ppm
     // Approximate: ppm = 98.322 * pow(ratio, -1.458)
 
-    if (ratio <= 0) return 0;
+    // Very low ratio = very high CO (sensor saturated)
+    if (ratio <= 0.01f) return 9999.0f;
 
     // Curve fitting for MQ-7
     // Using power regression on datasheet curve points
     float ppm = 98.322f * powf(ratio, -1.458f);
 
-    // Clamp to sensor range
     if (ppm < 0) ppm = 0;
-    if (ppm > 1000) ppm = 1000;
 
     return ppm;
 }

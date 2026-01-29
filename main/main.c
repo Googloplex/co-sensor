@@ -202,6 +202,11 @@ static void on_battery_low(battery_state_t state, uint8_t percent, void *user_da
     const char *state_str = (state == BATTERY_STATE_CRITICAL) ? "CRITICAL" : "LOW";
     ESP_LOGW(TAG, "Battery %s: %d%%", state_str, percent);
 
+    // Skip effects during boot/warmup to avoid race conditions
+    if (g_state.is_booting || g_state.is_warming_up) {
+        return;
+    }
+
     // Flash LED orange/red to indicate low battery
     if (state == BATTERY_STATE_CRITICAL) {
         // Brief red strobe for critical
@@ -353,6 +358,11 @@ static void led_task(void *arg) {
 static void battery_task(void *arg) {
     ESP_LOGI(TAG, "Battery task started");
 
+    // Wait for boot phase to complete before checking battery
+    while (g_state.is_booting) {
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+
     TickType_t last_wake = xTaskGetTickCount();
 
     while (1) {
@@ -379,9 +389,15 @@ static void battery_task(void *arg) {
 static void warmup_task(void *arg) {
     ESP_LOGI(TAG, "Starting sensor warmup (%d seconds)", APP_WARMUP_TIME_SEC);
 
-    // Boot screen phase (5 seconds)
+    // Boot screen phase (6 seconds)
     ESP_LOGI(TAG, "Showing boot screen...");
-    vTaskDelay(pdMS_TO_TICKS(5000));
+
+    // Startup glitch effect
+    if (g_ui) {
+        cyber_ui_trigger_glitch(g_ui, 150, 1000);
+    }
+
+    vTaskDelay(pdMS_TO_TICKS(6000));
 
     // End boot phase, start warmup display
     state_lock();
@@ -440,7 +456,7 @@ static void warmup_task(void *arg) {
 
     // Trigger transition glitch effect
     if (g_ui) {
-        cyber_ui_trigger_glitch(g_ui, 100, 300);
+        cyber_ui_trigger_glitch(g_ui, 100, 1000);
     }
 
     // Enable geiger audio
@@ -609,6 +625,9 @@ static esp_err_t init_ui(void) {
         return ret;
     }
 
+    // Trigger startup glitch for boot screen (1 second)
+    cyber_ui_trigger_glitch(g_ui, 150, 1000);
+
     return ESP_OK;
 }
 
@@ -687,7 +706,7 @@ void app_main(void) {
     xTaskCreatePinnedToCore(led_task, "led", 4096, NULL, 3, NULL, 0);
 
     // Warmup task - one-shot, medium priority
-    xTaskCreate(warmup_task, "warmup", 2048, NULL, 4, NULL);
+    xTaskCreate(warmup_task, "warmup", 4096, NULL, 4, NULL);
 
     // Battery task - low priority, runs infrequently
     xTaskCreate(battery_task, "battery", 4096, NULL, 2, NULL);

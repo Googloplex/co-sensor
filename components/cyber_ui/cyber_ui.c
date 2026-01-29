@@ -352,14 +352,14 @@ static void render_boot_screen(cyber_ui_handle_t handle) {
     cyber_draw_text_small(handle, 50, 12, "SENSOR");
 
     // Version/model
-    cyber_draw_text_small(handle, 25, 30, "MODEL MK-I");
-    cyber_draw_text_small(handle, 8, 40, "INITIALIZING");
+    cyber_draw_text_small(handle, 25, 30, "MODEL MK-010Y");
+    cyber_draw_text_small(handle, 11, 43, "INITIALIZING");
 
     // Animated dots based on frame
     int dots = (handle->anim.frame_count / 10) % 4;
     char dot_str[5] = "    ";
     for (int i = 0; i < dots; i++) dot_str[i] = '.';
-    cyber_draw_text_small(handle, 82, 40, dot_str);
+    cyber_draw_text_small(handle, 85, 43, dot_str);
 
     // Bottom decoration
     cyber_draw_hline(handle, 10, 55, 108);
@@ -499,15 +499,22 @@ static void render_alert_screen(cyber_ui_handle_t handle, float ppm, alert_level
     }
     cyber_draw_text_small(handle, (DISPLAY_WIDTH - strlen(warn_text) * 6) / 2, 5, warn_text);
 
-    // Large PPM value (with 1 decimal for small values)
+    // Large PPM value (whole numbers for alert screens)
     char ppm_str[16];
-    if (ppm < 100) {
-        snprintf(ppm_str, sizeof(ppm_str), "%.1f", ppm);
-    } else {
-        snprintf(ppm_str, sizeof(ppm_str), "%.0f", ppm);
+    snprintf(ppm_str, sizeof(ppm_str), "%.0f", ppm);
+
+    // Dynamic positioning based on digit count
+    int ppm_len = strlen(ppm_str);
+    int ppm_x = (ppm_len >= 4) ? 30 : 45;
+    int label_x = ppm_x + ppm_len * 9 + 5;
+
+    cyber_draw_text_large(handle, ppm_x, 20, ppm_str);
+    cyber_draw_text_large(handle, label_x, 20, "PPM");
+
+    // DEATH warning at >= 400 ppm (blinking)
+    if (ppm >= 400 && (handle->anim.frame_count % 8) < 4) {
+        cyber_draw_text_small(handle, 42, 55, "!! LETHAL !!");
     }
-    cyber_draw_text_large(handle, 20, 20, ppm_str);
-    cyber_draw_text_large(handle, 80, 20, "PPM");
 
     // Level indicator with blinking
     const char *level_text;
